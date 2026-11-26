@@ -29,8 +29,8 @@ public class ProductRequest {
     @Min(value = 0, message = "Amount cannot be negative")
     private Integer amount;
 
-    @DecimalMin(value = "0.0", message = "Rating cannot be negative")
-    @DecimalMax(value = "5.0", message = "Rating cannot exceed 5")
+    @Min(0)
+    @Max(5)
     private Double rating;
 
     @NotNull(message = "Category ID cannot be null")
