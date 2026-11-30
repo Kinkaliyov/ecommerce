@@ -34,3 +34,6 @@ build/
 
 ### Params ###
 src/main/resources/application.properties
+
+### File Uploads ###
+uploads/

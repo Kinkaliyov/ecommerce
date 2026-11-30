@@ -1,4 +1,4 @@
-package com.ecommerce.config;
+package com.ecommerce.security;
 
 import com.ecommerce.security.JwtAuthFilter;
 import lombok.RequiredArgsConstructor;
