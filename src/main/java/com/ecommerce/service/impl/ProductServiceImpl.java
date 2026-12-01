@@ -6,15 +6,15 @@ import com.ecommerce.entity.Category;
 import com.ecommerce.entity.Product;
 import com.ecommerce.entity.User;
 import com.ecommerce.entity.enums.Role;
+import com.ecommerce.exception.ForbiddenException;
+import com.ecommerce.exception.NotFoundException;
 import com.ecommerce.repository.CategoryRepository;
 import com.ecommerce.repository.ProductRepository;
 import com.ecommerce.repository.UserRepository;
 import com.ecommerce.service.interfaces.ProductService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -100,23 +100,19 @@ public class ProductServiceImpl implements ProductService {
                 .toList();
     }
 
-
     private Product findProduct(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Product not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Product not found with id: " + id));
     }
 
     private Category findCategory(Long id) {
         return categoryRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Category not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Category not found with id: " + id));
     }
 
     private User findUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "User not found: " + username));
+                .orElseThrow(() -> new NotFoundException("User not found: " + username));
     }
 
     private void assertOwnerOrAdmin(Product product, User user) {
@@ -124,8 +120,7 @@ public class ProductServiceImpl implements ProductService {
             return;
         }
         if (!product.getSeller().getId().equals(user.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "You can only modify your own products");
+            throw new ForbiddenException("You can only modify your own products");
         }
     }
 

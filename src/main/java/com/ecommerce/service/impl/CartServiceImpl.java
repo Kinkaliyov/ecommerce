@@ -8,16 +8,17 @@ import com.ecommerce.entity.Cart;
 import com.ecommerce.entity.CartItem;
 import com.ecommerce.entity.Product;
 import com.ecommerce.entity.User;
+import com.ecommerce.exception.ConflictException;
+import com.ecommerce.exception.ForbiddenException;
+import com.ecommerce.exception.NotFoundException;
 import com.ecommerce.repository.CartItemRepository;
 import com.ecommerce.repository.CartRepository;
 import com.ecommerce.repository.ProductRepository;
 import com.ecommerce.repository.UserRepository;
 import com.ecommerce.service.interfaces.CartService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -44,15 +45,13 @@ public class CartServiceImpl implements CartService {
         Cart cart = findCart(username);
         Product product = findProduct(request.getProductId());
 
-        CartItem existingItem = cartItemRepository.findByCartAndProduct(cart, product)
-                .orElse(null);
+        CartItem existingItem = cartItemRepository.findByCartAndProduct(cart, product).orElse(null);
         int alreadyInCart = (existingItem == null) ? 0 : existingItem.getQuantity();
         int totalRequested = alreadyInCart + request.getQuantity();
 
         if (product.getAmount() < totalRequested) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Not enough stock. Available: " + product.getAmount()
-                            + ", already in cart: " + alreadyInCart);
+            throw new ConflictException("Not enough stock. Available: " + product.getAmount()
+                    + ", already in cart: " + alreadyInCart);
         }
 
         if (existingItem != null) {
@@ -77,8 +76,7 @@ public class CartServiceImpl implements CartService {
 
         Product product = item.getProduct();
         if (product.getAmount() < request.getQuantity()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Not enough stock. Available: " + product.getAmount());
+            throw new ConflictException("Not enough stock. Available: " + product.getAmount());
         }
 
         item.setQuantity(request.getQuantity());
@@ -102,7 +100,6 @@ public class CartServiceImpl implements CartService {
         cartItemRepository.deleteAllByCart(cart);
     }
 
-
     private Cart findCart(String username) {
         User user = findUser(username);
         return cartRepository.findByUser(user)
@@ -111,23 +108,19 @@ public class CartServiceImpl implements CartService {
 
     private Product findProduct(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Product not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Product not found with id: " + id));
     }
 
     private User findUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "User not found: " + username));
+                .orElseThrow(() -> new NotFoundException("User not found: " + username));
     }
 
     private CartItem findOwnedItem(Long itemId, Cart cart) {
         CartItem item = cartItemRepository.findById(itemId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Cart item not found with id: " + itemId));
+                .orElseThrow(() -> new NotFoundException("Cart item not found with id: " + itemId));
         if (!item.getCart().getId().equals(cart.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "You don't have access to this cart item");
+            throw new ForbiddenException("You don't have access to this cart item");
         }
         return item;
     }
@@ -152,8 +145,7 @@ public class CartServiceImpl implements CartService {
 
     private CartItemResponse mapToItemResponse(CartItem item) {
         Product p = item.getProduct();
-        BigDecimal subtotal = p.getPrice()
-                .multiply(BigDecimal.valueOf(item.getQuantity()));
+        BigDecimal subtotal = p.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
 
         return CartItemResponse.builder()
                 .id(item.getId())

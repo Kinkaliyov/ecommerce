@@ -4,6 +4,8 @@ import com.ecommerce.dto.auth.*;
 import com.ecommerce.dto.user.UserResponse;
 import com.ecommerce.entity.Cart;
 import com.ecommerce.entity.User;
+import com.ecommerce.exception.ConflictException;
+import com.ecommerce.exception.NotFoundException;
 import com.ecommerce.repository.CartRepository;
 import com.ecommerce.repository.UserRepository;
 import com.ecommerce.service.jwt.JwtService;
@@ -19,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
-
     private final UserRepository userRepository;
     private final CartRepository cartRepository;
     private final PasswordEncoder passwordEncoder;
@@ -29,13 +30,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-
-
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new RuntimeException("Username is already taken");
+            throw new ConflictException("Username is already taken");
         }
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email is already in use");
+            throw new ConflictException("Email is already in use");
         }
 
         User user = User.builder()
@@ -52,6 +51,7 @@ public class AuthServiceImpl implements AuthService {
                 .user(savedUser)
                 .build();
         cartRepository.save(cart);
+
         String jwtToken = jwtService.generateToken(savedUser.getUsername(), savedUser.getRole().name());
         return AuthResponse.builder()
                 .token(jwtToken)
@@ -69,7 +69,8 @@ public class AuthServiceImpl implements AuthService {
         );
 
         User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
+
         String jwtToken = jwtService.generateToken(user.getUsername(), user.getRole().name());
         return AuthResponse.builder()
                 .token(jwtToken)
@@ -80,7 +81,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public UserResponse getCurrentUser(String username) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
         return mapToUserResponse(user);
     }
 

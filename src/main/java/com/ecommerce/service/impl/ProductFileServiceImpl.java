@@ -3,6 +3,10 @@ package com.ecommerce.service.impl;
 import com.ecommerce.entity.Product;
 import com.ecommerce.entity.User;
 import com.ecommerce.entity.enums.Role;
+import com.ecommerce.exception.ApiException;
+import com.ecommerce.exception.BadRequestException;
+import com.ecommerce.exception.ForbiddenException;
+import com.ecommerce.exception.NotFoundException;
 import com.ecommerce.repository.ProductRepository;
 import com.ecommerce.repository.UserRepository;
 import com.ecommerce.service.interfaces.ProductFileService;
@@ -12,7 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -40,12 +43,12 @@ public class ProductFileServiceImpl implements ProductFileService {
         assertOwnerOrAdmin(product, user);
 
         if (file.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File is empty");
+            throw new BadRequestException("File is empty");
         }
 
         String contentType = file.getContentType();
         if (contentType == null || (!contentType.equals("image/jpeg") && !contentType.equals("image/png"))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only JPG, JPEG, and PNG files are allowed");
+            throw new BadRequestException("Only JPG, JPEG, and PNG files are allowed");
         }
 
         try {
@@ -70,7 +73,7 @@ public class ProductFileServiceImpl implements ProductFileService {
             return fileName;
 
         } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save file", e);
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save file");
         }
     }
 
@@ -79,17 +82,17 @@ public class ProductFileServiceImpl implements ProductFileService {
     public byte[] getImage(Long productId) {
         Product product = findProduct(productId);
         if (product.getImageUrl() == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found for this product");
+            throw new NotFoundException("Image not found for this product");
         }
 
         try {
             Path filePath = Paths.get(uploadDir).resolve(product.getImageUrl());
             if (!Files.exists(filePath)) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Image file not found on disk");
+                throw new NotFoundException("Image file not found on disk");
             }
             return Files.readAllBytes(filePath);
         } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read file", e);
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to read file");
         }
     }
 
@@ -101,7 +104,7 @@ public class ProductFileServiceImpl implements ProductFileService {
         assertOwnerOrAdmin(product, user);
 
         if (product.getImageUrl() == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found for this product");
+            throw new NotFoundException("Image not found for this product");
         }
 
         try {
@@ -110,24 +113,24 @@ public class ProductFileServiceImpl implements ProductFileService {
             product.setImageUrl(null);
             productRepository.save(product);
         } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to delete file", e);
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to delete file");
         }
     }
 
     private Product findProduct(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new NotFoundException("Product not found"));
     }
 
     private User findUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
     private void assertOwnerOrAdmin(Product product, User user) {
         if (user.getRole() == Role.ADMIN) return;
         if (!product.getSeller().getId().equals(user.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only manage your own products");
+            throw new ForbiddenException("You can only manage your own products");
         }
     }
 }

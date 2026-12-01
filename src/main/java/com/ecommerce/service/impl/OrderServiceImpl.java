@@ -4,26 +4,18 @@ import com.ecommerce.dto.order.OrderItemResponse;
 import com.ecommerce.dto.order.OrderRequest;
 import com.ecommerce.dto.order.OrderResponse;
 import com.ecommerce.dto.order.OrderStatusUpdateRequest;
-import com.ecommerce.entity.Cart;
-import com.ecommerce.entity.CartItem;
-import com.ecommerce.entity.Order;
-import com.ecommerce.entity.OrderItem;
-import com.ecommerce.entity.Product;
-import com.ecommerce.entity.User;
+import com.ecommerce.entity.*;
 import com.ecommerce.entity.enums.OrderStatus;
 import com.ecommerce.entity.enums.Role;
-import com.ecommerce.repository.CartItemRepository;
-import com.ecommerce.repository.CartRepository;
-import com.ecommerce.repository.OrderItemRepository;
-import com.ecommerce.repository.OrderRepository;
-import com.ecommerce.repository.ProductRepository;
-import com.ecommerce.repository.UserRepository;
+import com.ecommerce.exception.BadRequestException;
+import com.ecommerce.exception.ConflictException;
+import com.ecommerce.exception.ForbiddenException;
+import com.ecommerce.exception.NotFoundException;
+import com.ecommerce.repository.*;
 import com.ecommerce.service.interfaces.OrderService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -44,20 +36,18 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse createOrder(OrderRequest request, String username) {
         User user = findUser(username);
         Cart cart = cartRepository.findByUser(user)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cart not found"));
+                .orElseThrow(() -> new NotFoundException("Cart not found"));
 
         List<CartItem> cartItems = cartItemRepository.findByCart(cart);
         if (cartItems.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty");
+            throw new BadRequestException("Cart is empty");
         }
 
         for (CartItem ci : cartItems) {
             Product p = ci.getProduct();
             if (p.getAmount() < ci.getQuantity()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Not enough stock for product: " + p.getBrand() + " " + p.getModel()
-                                + ". Available: " + p.getAmount()
-                                + ", requested: " + ci.getQuantity());
+                throw new ConflictException("Not enough stock for product: " + p.getBrand() + " " + p.getModel()
+                        + ". Available: " + p.getAmount() + ", requested: " + ci.getQuantity());
             }
         }
 
@@ -96,7 +86,6 @@ public class OrderServiceImpl implements OrderService {
         }
 
         cartItemRepository.deleteAllByCart(cart);
-
         return mapToResponse(savedOrder);
     }
 
@@ -116,7 +105,7 @@ public class OrderServiceImpl implements OrderService {
         User user = findUser(username);
 
         if (user.getRole() != Role.ADMIN && !order.getUser().getId().equals(user.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You don't have access to this order");
+            throw new ForbiddenException("You don't have access to this order");
         }
         return mapToResponse(order);
     }
@@ -135,13 +124,12 @@ public class OrderServiceImpl implements OrderService {
         Order order = findOrder(id);
 
         if (order.getStatus() != OrderStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cannot change status of an order in state: " + order.getStatus());
+            throw new ConflictException("Cannot change status of an order in state: " + order.getStatus());
         }
 
         OrderStatus newStatus = request.getStatus();
         if (newStatus == OrderStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status cannot be set back to PENDING");
+            throw new BadRequestException("Status cannot be set back to PENDING");
         }
 
         if (newStatus == OrderStatus.CANCELLED) {
@@ -159,12 +147,12 @@ public class OrderServiceImpl implements OrderService {
 
     private Order findOrder(Long id) {
         return orderRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: " + id));
+                .orElseThrow(() -> new NotFoundException("Order not found with id: " + id));
     }
 
     private User findUser(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found: " + username));
+                .orElseThrow(() -> new NotFoundException("User not found: " + username));
     }
 
     private OrderResponse mapToResponse(Order order) {
