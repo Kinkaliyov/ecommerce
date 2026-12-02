@@ -8,11 +8,16 @@ import com.ecommerce.entity.User;
 import com.ecommerce.entity.enums.Role;
 import com.ecommerce.exception.ForbiddenException;
 import com.ecommerce.exception.NotFoundException;
+import com.ecommerce.filter.ProductFilter;
+import com.ecommerce.filter.ProductSpecification;
 import com.ecommerce.repository.CategoryRepository;
 import com.ecommerce.repository.ProductRepository;
 import com.ecommerce.repository.UserRepository;
 import com.ecommerce.service.interfaces.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -139,5 +144,12 @@ public class ProductServiceImpl implements ProductService {
                 .sellerId(product.getSeller().getId())
                 .sellerUsername(product.getSeller().getUsername())
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getFilteredProducts(ProductFilter filter, Pageable pageable) {
+        Specification<Product> spec = ProductSpecification.filterProducts(filter);
+        return productRepository.findAll(spec, pageable).map(this::mapToResponse);
     }
 }

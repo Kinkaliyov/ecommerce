@@ -2,10 +2,15 @@ package com.ecommerce.controller;
 
 import com.ecommerce.dto.product.ProductRequest;
 import com.ecommerce.dto.product.ProductResponse;
+import com.ecommerce.filter.ProductFilter;
 import com.ecommerce.service.interfaces.ProductFileService;
 import com.ecommerce.service.interfaces.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +26,7 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService productService;
+    private final ProductFileService productFileService;
 
     @GetMapping
     public ResponseEntity<List<ProductResponse>> getAll() {
@@ -61,8 +67,6 @@ public class ProductController {
         return ResponseEntity.noContent().build();
     }
 
-    private final ProductFileService productFileService;
-
     @PostMapping("/{id}/image")
     @PreAuthorize("hasAnyRole('SELLER','ADMIN')")
     public ResponseEntity<String> uploadImage(@PathVariable Long id,
@@ -85,5 +89,53 @@ public class ProductController {
     public ResponseEntity<Void> deleteImage(@PathVariable Long id, Authentication authentication) {
         productFileService.deleteImage(id, authentication.getName());
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/filter")
+    public ResponseEntity<Page<ProductResponse>> filterProducts(
+            @ModelAttribute ProductFilter filter,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "price") String sortBy,
+            @RequestParam(defaultValue = "asc") String sortDir) {
+
+        Sort sort = sortDir.equalsIgnoreCase("asc")
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+
+        Pageable pageable = PageRequest.of(page, size, sort);
+        return ResponseEntity.ok(productService.getFilteredProducts(filter, pageable));
+    }
+
+    @GetMapping("/sort-by-low-to-high")
+    public ResponseEntity<Page<ProductResponse>> sortByLowToHigh(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("price").ascending());
+        return ResponseEntity.ok(productService.getFilteredProducts(new ProductFilter(), pageable));
+    }
+
+    @GetMapping("/sort-by-high-to-low")
+    public ResponseEntity<Page<ProductResponse>> sortByHighToLow(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("price").descending());
+        return ResponseEntity.ok(productService.getFilteredProducts(new ProductFilter(), pageable));
+    }
+
+    @GetMapping("/sort-by-low-to-high-rating")
+    public ResponseEntity<Page<ProductResponse>> sortByLowToHighRating(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("rating").ascending());
+        return ResponseEntity.ok(productService.getFilteredProducts(new ProductFilter(), pageable));
+    }
+
+    @GetMapping("/sort-by-high-to-low-rating")
+    public ResponseEntity<Page<ProductResponse>> sortByHighToLowRating(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("rating").descending());
+        return ResponseEntity.ok(productService.getFilteredProducts(new ProductFilter(), pageable));
     }
 }
